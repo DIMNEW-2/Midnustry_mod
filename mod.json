@@ -1,0 +1,10 @@
+{
+  "name": "dimnew-overlay",
+  "displayName": "DIMNEW Overlay",
+  "description": "Показывает надпись by DIMNEW в правом нижнем углу экрана.",
+  "version": "1.0.0",
+  "minGameVersion": "160.9",
+  "author": "DIMNEW",
+  "java": true,
+  "main": "dimnew.DimnewMod"
+}

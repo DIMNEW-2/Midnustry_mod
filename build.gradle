@@ -1,0 +1,36 @@
+plugins {
+    id 'java'
+}
+
+group = 'ru.dimnew'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    // Mindustry publishes a compile-time jar with the game and Arc classes.
+    // It is compileOnly, so none of these classes are bundled into the mod.
+    ivy {
+        url = uri('https://github.com')
+        patternLayout {
+            artifact 'Anuken/Mindustry/releases/download/[revision]/[classifier].jar'
+            artifact 'Anuken/Mindustry/releases/download/[revision]/dependencies(-[classifier]).jar'
+            artifact 'Anuken/Mindustry/releases/download/[revision]/dependencies.jar'
+        }
+        metadataSources {
+            artifact()
+        }
+    }
+}
+
+dependencies {
+    compileOnly 'Anuken:Mindustry:v160.9'
+}
+
+jar {
+    archiveFileName = 'dimnew-overlay.jar'
+    from 'mod.json'
+}
