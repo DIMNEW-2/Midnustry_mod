@@ -1,7 +1,7 @@
 {
   "name": "dimnew-overlay",
   "displayName": "DIMNEW Overlay",
-  "description": "Показывает надпись by DIMNEW в правом нижнем углу экрана.",
+  "description": "Показывает надпись by DIMNEW в правом нижнем углу экрана на ПК и Android.",
   "version": "1.0.0",
   "minGameVersion": "160.9",
   "author": "DIMNEW",
