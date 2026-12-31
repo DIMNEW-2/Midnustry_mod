@@ -1,0 +1,112 @@
+plugins {
+    id 'java'
+}
+
+group = 'ru.dimnew'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    // Mindustry publishes a compile-time jar with the game and Arc classes.
+    // It is compileOnly, so none of these classes are bundled into the mod.
+    ivy {
+        url = uri('https://github.com')
+        patternLayout {
+            artifact 'Anuken/Mindustry/releases/download/[revision]/[classifier].jar'
+            artifact 'Anuken/Mindustry/releases/download/[revision]/dependencies(-[classifier]).jar'
+            artifact 'Anuken/Mindustry/releases/download/[revision]/dependencies.jar'
+        }
+        metadataSources {
+            artifact()
+        }
+    }
+}
+
+dependencies {
+    compileOnly 'Anuken:Mindustry:v160.9'
+}
+
+// Desktop-only artifact. Use this on PC if you do not need the universal build.
+jar {
+    archiveFileName = 'dimnew-overlay-desktop.jar'
+    from 'mod.json'
+}
+
+def androidSdkVersion = providers.gradleProperty('androidSdkVersion').orElse('37.0').get()
+def androidBuildVersion = providers.gradleProperty('androidBuildVersion').orElse('37.0.0').get()
+def androidMinVersion = providers.gradleProperty('androidMinVersion').orElse('21').get()
+def dexOutput = layout.buildDirectory.file('dex/Dex.jar')
+def desktopJar = tasks.named('jar').flatMap { it.archiveFile }
+def androidClasspaths = files(configurations.compileClasspath, configurations.runtimeClasspath)
+
+// Convert the compiled classes to DEX. This task needs the Android SDK.
+tasks.register('dex', Exec) {
+    group = 'build'
+    description = 'Converts the desktop classes to Android DEX bytecode.'
+    dependsOn tasks.named('jar')
+
+    inputs.property('androidSdkVersion', androidSdkVersion)
+    inputs.property('androidBuildVersion', androidBuildVersion)
+    inputs.property('androidMinVersion', androidMinVersion)
+    inputs.file(desktopJar).withPropertyName('desktopJar')
+    inputs.files(androidClasspaths).withPropertyName('androidClasspaths')
+    outputs.file(dexOutput).withPropertyName('dexOutput')
+
+    doFirst {
+        def sdkRoot = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+        if (!sdkRoot) {
+            throw new GradleException('Set ANDROID_HOME or ANDROID_SDK_ROOT to build for Android.')
+        }
+
+        def sdkDir = new File(sdkRoot)
+        def isWindows = System.getProperty('os.name').toLowerCase().contains('win')
+        def d8 = new File(sdkDir, "build-tools/${androidBuildVersion}/${isWindows ? 'd8.bat' : 'd8'}")
+        if (!d8.isFile()) {
+            throw new GradleException("Android SDK build-tools ${androidBuildVersion} was not found. Install it or override -PandroidBuildVersion.")
+        }
+
+        def androidJar = new File(sdkDir, "platforms/android-${androidSdkVersion}/android.jar")
+        if (!androidJar.isFile()) {
+            throw new GradleException("Android platform ${androidSdkVersion} was not found. Install it or override -PandroidSdkVersion.")
+        }
+
+        def outputFile = dexOutput.get().asFile
+        outputFile.parentFile.mkdirs()
+
+        def command = [
+            d8.absolutePath,
+            '--release',
+            '--min-api', androidMinVersion,
+            '--output', outputFile.absolutePath,
+            desktopJar.get().asFile.absolutePath
+        ]
+
+        androidClasspaths.each { classpath ->
+            if (classpath.exists()) {
+                command.addAll(['--classpath', classpath.absolutePath])
+            }
+        }
+        command.addAll(['--lib', androidJar.absolutePath])
+
+        if (isWindows) {
+            command = ['cmd', '/c'] + command
+        }
+        commandLine(command)
+    }
+}
+
+// Universal artifact: desktop .class files plus Android classes.dex.
+// The same file can be installed on PC and Android.
+tasks.register('deploy', Jar) {
+    group = 'build'
+    description = 'Builds a universal JAR for PC and Android.'
+    dependsOn tasks.named('dex')
+
+    archiveFileName = 'dimnew-overlay.jar'
+    from(zipTree(desktopJar), zipTree(dexOutput))
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
